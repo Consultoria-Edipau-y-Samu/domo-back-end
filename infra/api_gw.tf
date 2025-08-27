@@ -98,3 +98,32 @@ resource "aws_api_gateway_integration" "options_integration" {
   type                    = "AWS_PROXY"
   uri                     = aws_lambda_function.api_handler.invoke_arn
 }
+
+# custom domain code -- NEW
+
+# Custom domain for your REST API
+resource "aws_api_gateway_domain_name" "api_domain" {
+  domain_name = "api.domoapp.mx"
+
+  regional_certificate_arn = aws_acm_certificate.api_cert.arn
+  # Wait until validation is done (optional safety)
+  depends_on = [aws_acm_certificate_validation.api_cert_validated]
+
+  endpoint_configuration {
+    types = ["REGIONAL"]
+  }
+
+  security_policy = "TLS_1_2"
+}
+
+# Map the domain root to your existing "prod" stage
+# With this mapping, URLs are: https://api.domoapp.mx/v1 (no /prod in the path)
+resource "aws_api_gateway_base_path_mapping" "api_mapping" {
+  api_id      = aws_api_gateway_rest_api.rest_api.id
+  stage_name  = aws_api_gateway_stage.rest_stage.stage_name
+  domain_name = aws_api_gateway_domain_name.api_domain.domain_name
+  # base_path = ""   # (default) root mapping
+  # If you prefer https://api.domoapp.mx/ (root) → your /v1 resource, keep it blank.
+  # If you wanted https://api.domoapp.mx/v1 → / (root of stage), you'd set base_path = "v1".
+}
+

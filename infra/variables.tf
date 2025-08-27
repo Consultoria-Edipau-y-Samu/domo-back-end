@@ -18,3 +18,8 @@ variable "db_name" {
   description = "Nombre de la base de datos"
   type        = string
 }
+
+variable "db_port" {
+  description = "Puerto base de datos"
+  type        = number
+}

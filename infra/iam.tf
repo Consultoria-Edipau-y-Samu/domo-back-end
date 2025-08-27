@@ -66,7 +66,7 @@ resource "aws_iam_role_policy" "lambda_secrets_access" {
         Action = [
           "secretsmanager:GetSecretValue"
         ],
-        Resource = aws_secretsmanager_secret.aurora_secret.arn  # Scoped to your Aurora secret
+        Resource = aws_secretsmanager_secret.mysql_secret.arn
       }
     ]
   })

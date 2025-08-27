@@ -18,21 +18,21 @@ resource "aws_lambda_function" "api_handler" {
   #--------------------------------------------------
   # ENVIRONMENT VARIABLES
   #--------------------------------------------------
-  environment {
-    variables = {
-      # Pass the Secrets Manager ARN as an env variable (optional but convenient)
-      AURORA_SECRET_ARN = aws_secretsmanager_secret.aurora_secret.arn
-    }
-  }
+#   environment {
+#     variables = {
+#       # Pass the Secrets Manager ARN as an env variable (optional but convenient)
+#       AURORA_SECRET_ARN = aws_secretsmanager_secret.aurora_secret.arn
+#     }
+#   }
 
   #--------------------------------------------------
   # VPC CONFIGURATION
   #--------------------------------------------------
-  vpc_config {
-    # Attach Lambda to private subnets in your VPC to access Aurora and VPC endpoints
-    subnet_ids         = [aws_subnet.private1.id, aws_subnet.private2.id]
-
-    # Apply the security group that allows egress to Secrets Manager and database
-    security_group_ids = [aws_security_group.lambda_sg.id]
-  }
+#   vpc_config {
+#     # Attach Lambda to private subnets in your VPC to access Aurora and VPC endpoints
+#     subnet_ids         = [aws_subnet.private1.id, aws_subnet.private2.id]
+#
+#     # Apply the security group that allows egress to Secrets Manager and database
+#     security_group_ids = [aws_security_group.lambda_sg.id]
+#   }
 }
