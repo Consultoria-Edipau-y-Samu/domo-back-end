@@ -20,16 +20,38 @@ import jwt from "jsonwebtoken";
 
 export const postUser = async (data: PostUserInput) => {
   // Validate minimal required fields
-  if (!data.username || !data.email || !data.password || !data.name || !data.age) {
+  if (!data.username || !data.email || !data.password || !data.name || !data.birthdate) {
     throw new Error("Missing required fields");
   }
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const nameRegex = /^[A-Za-zÁÉÍÓÚáéíóúÑñ\s'-]{2,50}$/;
+  const usernameRegex = /^[a-z0-9_]{3,20}$/;
 
   // Trim all string fields except password
   data.username = data.username.trim();
   data.email = data.email.trim().toLowerCase();
   data.name = data.name.trim();
+  data.birthdate.trim();
 
   const { success: emailTaken } = await isEmailTaken({ email: data.email });
+
+  if (!emailRegex.test(data.email)) {
+    throw new Error("Invalid email format");
+  }
+
+  if (!nameRegex.test(data.name)) {
+    throw new Error("Invalid name format");
+  }
+
+  if (!usernameRegex.test(data.username)) {
+    throw new Error("Invalid username format");
+  }
+
+  const today = new Date();
+  const birthDate = new Date(data.birthdate);
+  if (birthDate > today) {
+    throw new Error("Birthdate cannot be in the future");
+  }
 
   if (emailTaken) {
     throw new Error("Email already taken");
@@ -57,7 +79,7 @@ export const postUser = async (data: PostUserInput) => {
     name: data.name,
     email: data.email,
     username: data.username,
-    age: data.age,
+    birthdate: data.birthdate,
     passwordHash,
   });
 

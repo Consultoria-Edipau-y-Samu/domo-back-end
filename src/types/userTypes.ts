@@ -3,7 +3,7 @@ export interface PostUserInput {
   email: string;
   password: string;
   username: string;
-  age: number;
+  birthdate: string;
 }
 
 export interface GetUserEmailInput {
