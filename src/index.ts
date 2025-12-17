@@ -1,15 +1,13 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from "aws-lambda";
-import jwt from "jsonwebtoken";
+import jwt, { TokenExpiredError } from "jsonwebtoken";
 import {
   postUser,
   getUser,
   isEmailTaken,
-  isUsernameTaken,
   authenticateUser,
   deleteUser,
 } from "./services/userService";
-import { createReview, getReviewByAddress } from "./services/reviewService";
-import { createAddress } from "./services/addressService";
+import { createReview, getReviewsByAddress } from "./services/reviewService";
 import {
   corsHeaders,
   preflightHeaders,
@@ -46,6 +44,7 @@ export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayPr
     const method = body.method;
 
     // Public methods do not require JWT
+    //deleteUser is not public
     const publicMethods = ["authenticateUser", "postUser", "isEmailTaken", "isUsernameTaken"];
 
     // JWT gate
@@ -64,14 +63,13 @@ export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayPr
       }
       try {
         const decoded = jwt.verify(token, "superSecret") as any;
-        userIdFromToken = decoded.userId;
-        usernameFromToken = decoded.username;
         emailFromToken = decoded.email;
-      } catch {
+      } catch (e) {
+        const isExpired = e instanceof TokenExpiredError;
         return {
           statusCode: 401,
           headers: sharedHeaders,
-          body: JSON.stringify({ error: "Unauthorized: Invalid token" }),
+          body: JSON.stringify({ error: isExpired ? "TOKEN_EXPIRED" : "INVALID_TOKEN" }),
         };
       }
     }
@@ -94,11 +92,8 @@ export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayPr
       case "isEmailTaken":
         return respond(200, await isEmailTaken({ email: body.email }));
 
-      case "isUsernameTaken":
-        return respond(200, await isUsernameTaken({ username: body.username }));
-
       case "authenticateUser": {
-        const { success, user, token } = await authenticateUser(body);
+        const { success, user, token, expiresAt } = await authenticateUser(body);
         const samesite = sameSiteFor(event);
         return {
           statusCode: 200,
@@ -106,7 +101,7 @@ export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayPr
             ...sharedHeaders,
             "Set-Cookie": setAuthCookie(token, samesite),
           },
-          body: JSON.stringify({ success, user }),
+          body: JSON.stringify({ success, user, expiresAt }),
         };
       }
 
@@ -125,15 +120,10 @@ export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayPr
 
       // Review methods
       case "createReview":
-        return respond(200, await createReview({ userId: userIdFromToken, ...body }));
+        return respond(200, await createReview({ email: emailFromToken, ...body }));
 
-      // Address methods
-      case "createAddress":
-        return respond(200, await createAddress(body));
-
-      case "getAddress":
-      case "getReviewByAddress":
-        return respond(200, await getReviewByAddress(body.fullAddress));
+      case "getReviewsByAddress":
+        return respond(200, await getReviewsByAddress(body.addressKey));
 
       default:
         console.warn("Unknown or missing method in request body.");

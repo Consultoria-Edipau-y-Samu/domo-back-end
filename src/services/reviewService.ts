@@ -1,56 +1,52 @@
 import { CreateReviewInput } from "../types/reviewTypes";
-import { insertReview, findReview } from "../repositories/reviewRepo";
-import { v4 as uuidv4 } from "uuid";
-import { getAddress, createAddress } from "../services/addressService";
-import { findAddress } from "../repositories/addressRepo";
+import { insertReview, findReviewsByAddress } from "../repositories/reviewRepo";
 
 export const createReview = async (data: CreateReviewInput) => {
-  const { content, score, userId, fullAddress, price } = data;
+  const { content, score, email, addressKey, price } = data;
 
-  if (!content || !score || !userId || !fullAddress || !price) {
-    throw new Error(`Missing required fields: ${content}, ${score}, ${userId}, ${fullAddress}, ${price}`);
+  if (!content || !score || !email || !addressKey || !price) {
+    throw new Error(
+      `Missing required fields: ${content}, ${score}, ${email}, ${addressKey}, ${price}`
+    );
   }
 
-  let address = await getAddress(fullAddress);
-
-  if (!address.success) {
-    await createAddress({ type: "Apartment", fullAddress });
-    address = await getAddress(fullAddress);
-
-    if (!address.success) {
-      throw new Error("Failed to create and retrieve address");
-    }
+  if (Number(score) < 1 || Number(score) > 5) {
+    throw new Error("Score is wrong");
   }
-  //TODO Frontend tiene que elegir el tipo
-  //TODO Validaciones back para new review y front tambien
-  const addr = address.address[0];
+  if (content.length < 100 || content.length > 1000) {
+    throw new Error("Content length is wrong");
+  }
 
-  const reviewId = uuidv4();
+  if (Number(price) < 1) {
+    throw new Error("Price cannot be less than 1");
+  }
 
-  await insertReview({
-    reviewId,
-    addressId: addr.addressId,
+  // When I get here I have to make sure addressKey is perfect
+
+  const result = await insertReview({
+    addressKey,
     content,
     score,
-    userId,
+    email,
     price,
   });
-
-  
-
-  return { success: true, message: "Review created successfully." };
+  if (result === true) {
+    return {
+      success: true,
+      contributedFlipped: result,
+      message: "Review created successfully and user updated.",
+    };
+  } else {
+    return { success: true, contributedFlipped: result, message: "Review created successfully." };
+  }
 };
 
-export const getReviewByAddress = async (fullAddress: string) => {
-  if (!fullAddress) {
+export const getReviewsByAddress = async (addressKey: string) => {
+  if (!addressKey) {
     throw new Error("Address is required");
   }
 
-  let addressObject = await getAddress(fullAddress);
-  console.log(addressObject);
-
-  let address = await findReview(addressObject.address[0].addressId);
-  console.log(address);
+  let address = await findReviewsByAddress(addressKey);
 
   //   if (!address.success) {
   //     throw new Error(`Address not found in db ${addressObject.address[0]}`);

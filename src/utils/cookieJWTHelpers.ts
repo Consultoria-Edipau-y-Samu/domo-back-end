@@ -57,8 +57,14 @@ export const getTokenFromEvent = (e: any): string | null => {
 };
 
 export const setAuthCookie = (token: string, sameSite: "Lax" | "None") => {
-  // host-only (sin Domain), Secure, Path=/, SameSite dinámico por origen
-  return `__Host-auth_token=${token}; HttpOnly; Secure; Path=/; Max-Age=3600; SameSite=${sameSite}`;
+  return [
+    `__Host-auth_token=${token}`,
+    "HttpOnly",
+    "Path=/",
+    `SameSite=${sameSite}`,
+    "Secure",
+    "Max-Age=3600",
+  ].join("; ");
 };
 
 export const clearAuthCookie = (sameSite: "Lax" | "None") => {

@@ -1,27 +1,43 @@
-import { getConnection } from "../utils/db";
-import { AddressRecord } from "../types/addressTypes";
+// import { dynamo } from "../utils/dynamo";
+// import { PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 
-export const insertAddress = async (address: AddressRecord) => {
-  const conn = await getConnection();
-  try {
-    await conn.execute(`INSERT INTO Address (addressId, type, fullAddress) VALUES (?,?,?)`, [
-      address.addressId,
-      address.type,
-      address.fullAddress,
-    ]);
-  } finally {
-    await conn.end();
-  }
-};
+// interface AddressRecord {
+//   addressId: string;
+//   type: string;
+//   fullAddress: string;
+// }
 
-export const findAddress = async (fullAddress: string) => {
-  const conn = await getConnection();
-  try {
-    const [rows] = await conn.execute(`SELECT * FROM Address WHERE fullAddress = ?`, [
-      fullAddress ?? null,
-    ]);
-    return rows;
-  } finally {
-    await conn.end();
-  }
-};
+// /**
+//  * Insert address
+//  */
+// export const insertAddress = async (address: AddressRecord): Promise<void> => {
+//   await dynamo.send(
+//     new PutCommand({
+//       TableName: "Address",
+//       Item: {
+//         addressId: address.addressId,
+//         type: address.type,
+//         fullAddress: address.fullAddress,
+//         createdAt: new Date().toISOString(),
+//       },
+//     })
+//   );
+// };
+
+// /**
+//  * Find address by fullAddress (GSI)
+//  */
+// export const findAddress = async (fullAddress: string) => {
+//   const result = await dynamo.send(
+//     new QueryCommand({
+//       TableName: "Address",
+//       IndexName: "fullAddress-index",
+//       KeyConditionExpression: "fullAddress = :fullAddress",
+//       ExpressionAttributeValues: {
+//         ":fullAddress": fullAddress,
+//       },
+//     })
+//   );
+
+//   return result.Items || [];
+// };

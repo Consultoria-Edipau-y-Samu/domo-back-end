@@ -1,44 +1,83 @@
-import { getConnection } from "../utils/db";
+import { dynamo } from "../utils/dynamo";
+import { PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { ReviewRecord } from "../types/reviewTypes";
 
-export const insertReview = async (review: ReviewRecord) => {
-  const conn = await getConnection();
+/**
+ * Insert a review and update User.hasContributed (idempotent)
+ */
+export const insertReview = async (review: ReviewRecord): Promise<boolean> => {
+  const createdAt = new Date().toISOString();
 
-  try {
-    await conn.beginTransaction();
+  // 1) Insert review
+  await dynamo.send(
+    new PutCommand({
+      TableName: "Review",
+      Item: {
+        // 🔑 Primary Key
+        addressKey: review.addressKey, // normalized full address (PK)
+        createdAt, // SK
 
-    // 1) insert the review
-    await conn.execute(
-      "INSERT INTO `Review` (`reviewId`,`content`,`score`,`userId`,`addressId`,`price`) VALUES (?,?,?,?,?,?)",
-      [review.reviewId, review.content, review.score, review.userId, review.addressId, review.price]
-    );
+        // Attributes
+        email: review.email,
+        content: review.content,
+        score: review.score,
+        price: review.price,
+      },
+    })
+  );
 
-    // 2) idempotent flag update (no read-before-write)
-    await conn.execute(
-      "UPDATE `User` SET `hasContributed` = 1 WHERE `userId` = ? AND (`hasContributed` IS NULL OR `hasContributed` = 0)",
-      [review.userId]
-    );
+  // 2) Idempotent flag update on User
+  await dynamo.send(
+    new UpdateCommand({
+      TableName: "User",
+      Key: {
+        email: review.email,
+      },
+      UpdateExpression: "SET hasContributed = :true",
+      ConditionExpression: "attribute_not_exists(hasContributed) OR hasContributed = :false",
+      ExpressionAttributeValues: {
+        ":true": true,
+        ":false": false,
+      },
+    })
+  );
 
-    await conn.commit();
-  } catch (err) {
-    try {
-      await conn.rollback();
-    } catch {}
-    throw err;
-  } finally {
-    await conn.end();
-  }
+  return true;
 };
 
-export const findReview = async (addressId: string) => {
-  const conn = await getConnection();
+/**
+ * Find all reviews for a given address
+ */
+export const findReviewsByAddress = async (addressKey: string) => {
+  const result = await dynamo.send(
+    new QueryCommand({
+      TableName: "Review",
+      KeyConditionExpression: "addressKey = :addressKey",
+      ExpressionAttributeValues: {
+        ":addressKey": addressKey,
+      },
+      ScanIndexForward: false, // newest first
+    })
+  );
 
-  try {
-    const [rows] = await conn.execute(`SELECT * FROM Review WHERE addressId = ?`, [
-      addressId ?? null,
-    ]);
-    return rows;
-  } finally {
-    await conn.end();
-  }
+  return result.Items || [];
+};
+
+/**
+ * Find all reviews written by a user
+ */
+export const findReviewsByUser = async (email: string) => {
+  const result = await dynamo.send(
+    new QueryCommand({
+      TableName: "Review",
+      IndexName: "email-createdAt-index",
+      KeyConditionExpression: "email = :email",
+      ExpressionAttributeValues: {
+        ":email": email,
+      },
+      ScanIndexForward: false, // newest first
+    })
+  );
+
+  return result.Items || [];
 };
